@@ -1,0 +1,68 @@
+# ===========================================
+# 晓多AI 智能客服系统 - 开发环境 Docker Compose
+# ===========================================
+
+version: '3.8'
+
+services:
+  # 后端开发服务
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    container_name: xiaoduo-backend-dev
+    ports:
+      - "8000:8000"
+    environment:
+      - ENVIRONMENT=development
+      - LOG_LEVEL=debug
+      - REDIS_URL=redis://redis:6379
+      - POSTGRES_URL=postgresql://xiaoduo:xiaoduo123@postgres:5432/xiaoduo
+    volumes:
+      - ./backend:/app
+      - /app/__pycache__
+      - /app/.venv
+    command: uvicorn main:app --host 0.0.0.0 --port 8000 --reload
+    depends_on:
+      - redis
+      - postgres
+
+  # 前端开发服务
+  frontend:
+    image: node:20-alpine
+    container_name: xiaoduo-frontend-dev
+    working_dir: /app
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: npm run dev -- --host 0.0.0.0
+    environment:
+      - VITE_API_BASE_URL=http://localhost:8000
+
+  # Redis 开发实例
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes
+
+  # PostgreSQL 开发实例
+  postgres:
+    image: postgres:15-alpine
+    ports:
+      - "5432:5432"
+    environment:
+      - POSTGRES_USER=xiaoduo
+      - POSTGRES_PASSWORD=xiaoduo123
+      - POSTGRES_DB=xiaoduo
+    volumes:
+      - postgres-dev-data:/var/lib/postgresql/data
+
+networks:
+  default:
+    name: xiaoduo-dev-network
+
+volumes:
+  postgres-dev-data:
